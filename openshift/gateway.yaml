@@ -1,0 +1,94 @@
+# The REST gateway the four consumer scripts talk to. It holds no state: it
+# translates HTTP into gRPC calls against the ledger service.
+#
+# Unlike the compose stack, this deployment is authenticated. `deploy.sh`
+# generates a bearer token into the `ledger-gateway` Secret; the scripts pick
+# it up from LEDGER_TOKEN. A Route is a public URL, so an open write endpoint
+# is not on the table here.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/part-of: agent-audit-trail
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gateway
+        app.kubernetes.io/part-of: agent-audit-trail
+    spec:
+      containers:
+        - name: gateway
+          image: ghcr.io/jkershawrh/are-ledger-gateway:0.3.1
+          ports:
+            - name: http
+              containerPort: 28099
+          env:
+            - name: LEDGER_ENDPOINT
+              value: "ledger:19092"
+            - name: GATEWAY_HOST
+              value: "0.0.0.0"
+            - name: GATEWAY_PORT
+              value: "28099"
+            - name: GATEWAY_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ledger-gateway
+                  key: api-token
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  labels:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/part-of: agent-audit-trail
+spec:
+  selector:
+    app.kubernetes.io/name: gateway
+  ports:
+    - name: http
+      port: 28099
+      targetPort: http
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: gateway
+  labels:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/part-of: agent-audit-trail
+spec:
+  to:
+    kind: Service
+    name: gateway
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

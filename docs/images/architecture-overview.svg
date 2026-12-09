@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="580" viewBox="0 0 1060 580" role="img" aria-labelledby="title desc">
+  <title id="title">Architecture of the AI agent audit trail</title>
+  <desc id="desc">Producers such as an AI agent, an API gateway, CI/CD and a database audit feed write entries through an authenticated REST gateway into an append-only ledger backed by PostgreSQL. The ledger maintains one hash chain and a recorded chain tip per entry type. Consumer tools read the same gateway, export a self-contained evidence bundle that includes the recorded tip, and a separate verifier recomputes every hash and link offline, without contacting the ledger.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4d4d4d"/>
+    </marker>
+    <style>
+      .box   { fill: #f5f5f5; stroke: #151515; stroke-width: 1.5; }
+      .accent{ fill: #fdf3f3; stroke: #ee0000; stroke-width: 2; }
+      .t     { font-family: "Red Hat Text", "Helvetica Neue", Arial, sans-serif; fill: #151515; }
+      .h     { font-size: 17px; font-weight: 700; }
+      .s     { font-size: 13px; fill: #4d4d4d; }
+      .l     { font-size: 12.5px; fill: #4d4d4d; }
+      .mono  { font-family: "Red Hat Mono", "SF Mono", Menlo, monospace; font-size: 12px; fill: #151515; }
+      .edge  { stroke: #4d4d4d; stroke-width: 1.6; fill: none; }
+      .dash  { stroke: #4d4d4d; stroke-width: 1.6; fill: none; stroke-dasharray: 6 5; }
+    </style>
+  </defs>
+
+  <!-- Row 1: write path -->
+  <rect class="box" x="24" y="56" width="196" height="104" rx="8"/>
+  <text class="t h" x="44" y="86">Producers</text>
+  <text class="t s" x="44" y="110">AI agent · API gateway</text>
+  <text class="t s" x="44" y="130">CI/CD · database audit</text>
+  <text class="t s" x="44" y="150">one decision per entry</text>
+
+  <rect class="box" x="290" y="56" width="190" height="104" rx="8"/>
+  <text class="t h" x="310" y="86">REST gateway</text>
+  <text class="t mono" x="310" y="110">:28099 /api/entries</text>
+  <text class="t s" x="310" y="132">bearer token required</text>
+  <text class="t s" x="310" y="150">no state of its own</text>
+
+  <rect class="box" x="550" y="56" width="212" height="104" rx="8"/>
+  <text class="t h" x="570" y="86">Ledger service</text>
+  <text class="t s" x="570" y="110">append-only · hash-chained</text>
+  <text class="t s" x="570" y="130">one chain + tip per type</text>
+  <text class="t s" x="570" y="150">gRPC :19092 · probes :8080</text>
+
+  <rect class="box" x="832" y="56" width="196" height="104" rx="8"/>
+  <text class="t h" x="852" y="86">PostgreSQL</text>
+  <text class="t s" x="852" y="110">schema are_ledger</text>
+  <text class="t mono" x="852" y="132">ledger_app</text>
+  <text class="t s" x="852" y="150">INSERT + SELECT only</text>
+
+  <line class="edge" x1="220" y1="108" x2="286" y2="108" marker-end="url(#arrow)"/>
+  <text class="t l" x="228" y="96">write</text>
+  <line class="edge" x1="480" y1="108" x2="546" y2="108" marker-end="url(#arrow)"/>
+  <text class="t l" x="492" y="96">gRPC</text>
+  <line class="edge" x1="762" y1="108" x2="828" y2="108" marker-end="url(#arrow)"/>
+  <text class="t l" x="772" y="96">SQL</text>
+
+  <!-- Gateway down to readers -->
+  <path class="dash" d="M 385 160 L 385 300 L 122 300 L 122 372" marker-end="url(#arrow)"/>
+  <text class="t l" x="150" y="290">read: /api/entries · /api/verify</text>
+
+  <!-- Row 2: read path -->
+  <rect class="box" x="24" y="376" width="196" height="128" rx="8"/>
+  <text class="t h" x="44" y="406">Consumer tools</text>
+  <text class="t mono" x="44" y="430">ledger_export.py</text>
+  <text class="t mono" x="44" y="450">ledger_trace.py</text>
+  <text class="t mono" x="44" y="470">ledger_siem_tail.py</text>
+  <text class="t s" x="44" y="492">stdlib only, no SDK</text>
+
+  <rect class="box" x="290" y="376" width="190" height="128" rx="8"/>
+  <text class="t h" x="310" y="406">Evidence bundle</text>
+  <text class="t mono" x="310" y="430">evidence.json</text>
+  <text class="t s" x="310" y="452">every entry, as written</text>
+  <text class="t s" x="310" y="472">per-chain tip at export</text>
+  <text class="t s" x="310" y="492">filters and total_count</text>
+
+  <rect class="accent" x="550" y="376" width="212" height="128" rx="8"/>
+  <text class="t h" x="570" y="406">Offline verifier</text>
+  <text class="t mono" x="570" y="430">ledger_verify.py</text>
+  <text class="t s" x="570" y="452">recomputes hashes, links,</text>
+  <text class="t s" x="570" y="472">sequence and recorded tip</text>
+  <text class="t s" x="570" y="492">exit 0 / 1 / 2, air-gapped</text>
+
+  <line class="edge" x1="220" y1="440" x2="286" y2="440" marker-end="url(#arrow)"/>
+  <text class="t l" x="228" y="428">export</text>
+  <line class="edge" x1="480" y1="440" x2="546" y2="440" marker-end="url(#arrow)"/>
+  <text class="t l" x="490" y="428">verify</text>
+
+  <rect x="832" y="376" width="196" height="128" rx="8" fill="#eef4ee" stroke="#3e8635" stroke-width="1.5"/>
+  <text class="t h" x="852" y="406">No trust in the server</text>
+  <text class="t s" x="852" y="430">the verifier never calls</text>
+  <text class="t s" x="852" y="450">the ledger or the gateway</text>
+  <text class="t s" x="852" y="474">tamper-evident, not</text>
+  <text class="t s" x="852" y="492">tamper-proof</text>
+</svg>

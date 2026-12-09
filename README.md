@@ -1,32 +1,8 @@
-# [INSERT quickstart title here]
+# Deploy tamper-evident audit trails for AI agent decisions
 
-> **CONTRIBUTOR TODO: update title**
->
-> Replace the H1 title above with your quickstart title
->
-> **TITLE requirements:**
-> - MAX CHAR: 64
-> - Industry use case, e.g.: "Protect patient data with LLM guardrails"
->
-> _TITLE will be extracted for publication._
-
-[Add your short description here - max 160 characters]
-
-> **CONTRIBUTOR TODO: short description**
->
-> Add a SHORT DESCRIPTION of your use case between H1 title and the Table of Contents
->
-> **SHORT DESCRIPTION requirements:**
-> - MAX CHAR: 160
-> - Describe the INDUSTRY use case
->
-> _SHORT DESCRIPTION will be extracted for publication._
+Give auditors proof of what your AI agents did. Write decisions to a tamper-evident, append-only ledger, then verify the exported evidence offline.
 
 ## Table of Contents
-
-> **CONTRIBUTOR TODO: update table of contents links**
->
-> This section is recommended for better navigation. The links below are examples - update them to match your actual README sections.
 
 - [Overview](#overview)
 - [Detailed description](#detailed-description)
@@ -40,7 +16,8 @@
   - [Prerequisites](#prerequisites)
   - [Installation](#installation)
   - [Validating the deployment](#validating-the-deployment)
-  - [Delete](#delete)
+- [Delete](#delete)
+- [Security considerations](#security-considerations)
 - [Repository structure](#repository-structure)
 - [References](#references)
 - [Technical details](#technical-details)
@@ -48,387 +25,454 @@
 
 ## Overview
 
-> **CONTRIBUTOR TODO: add overview**
->
-> Write 2-4 sentences that give a high-level summary of what this quickstart does.
->
-> **Focus on:**
-> - What problem does this solve?
-> - Who is this for? (e.g., "Healthcare providers managing patient data")
-> - What will users be able to do after deploying this?
->
-> Keep it non-technical - save technical details for later sections.
+An AI agent approves a payment, reads a customer record, denies a request, or
+ships a change. Later, an auditor, a regulator, a customer or your own incident
+team asks what it did, in what order, and under which policy. The answer usually
+comes from application logs: mutable, spread across vendors, and trusted only
+because nobody has challenged them yet. This quickstart closes that gap with an
+auditable record you can hand to someone outside your organization.
+
+This quickstart deploys the evidence side of that problem on Red Hat OpenShift.
+Every agent decision is written to an append-only, hash-chained ledger. At any
+point you export a self-contained evidence bundle, hand it to someone else, and
+that person re-computes every hash and chain link **on a machine that cannot
+reach the ledger**. If a single byte changed, the bundle does not verify.
+
+**This is tamper-evident, not tamper-proof.** The ledger does not stop an
+attacker; it makes silent, after-the-fact modification detectable, including
+deletion of the newest entries. That distinction decides what you can promise an
+auditor, and it is spelled out in
+[Security considerations](#security-considerations) — read that section before
+calling the output "evidence".
+
+What you get:
+
+- A ledger that stores agent decisions without update or delete paths, and
+  refuses to start if its application role is over-privileged.
+- An authenticated REST gateway, so a public Route is not an open write endpoint.
+- Four standard-library tools: export, offline verify, incident trace, SIEM tail.
+- A sample of six synthetic decisions that exercise the interesting case — one
+  incident id shared by two producers across four steps.
 
 ## Detailed description
 
-> **CONTRIBUTOR TODO: add detailed description**
->
-> Write 2-3 paragraphs that expand on the overview.
->
-> **Include:**
-> - The business/industry problem in more detail
-> - How this quickstart addresses that problem
-> - Key features or capabilities users will gain
-> - Real-world scenarios where this would be used
->
-> This is about the USE CASE, not the technology. Don't explain how it works technically yet.
->
-> **Example:** "In healthcare settings, clinicians often need to quickly access patient information while ensuring HIPAA compliance. This quickstart demonstrates how AI can summarize patient records while maintaining strict data privacy through guardrails..."
+Autonomous systems create a new class of audit problem. A traditional
+application logs what a developer told it to log. An agent decides at runtime
+which tool to call, with which arguments, under which policy, and then asks for
+more autonomy. When a decision is disputed — a denied claim, an approved
+payment, a redaction that did not happen — the log line is the only record, and
+the party that produced it also controls it.
 
+In financial services, the same gap shows up in three places: model and agent
+governance reviews that ask for evidence a year after the fact, dispute handling
+where the bank must show what was authorised and why, and incident response
+where "the gateway blocked it" needs to survive contact with an adversary who
+had write access. Insurance, healthcare and public sector teams describe the
+same requirement with different vocabulary. In every case the deliverable is the
+same: a portable bundle a third party can check without access to your systems.
+
+This quickstart gives you that bundle. Producers write entries through a REST
+gateway; entries are hash-chained per decision type and anchored with a recorded
+chain tip; the consumer tools export a bundle and verify it offline. The sample
+data is deliberately mundane — an HR copilot that reads compensation, is denied
+an SSN read, is allowed a scoped read, and has its output modified by a
+redaction step — because sensitive-data decisions are the easiest to reason
+about. Swap the producer and the same pipeline carries payment authorisations,
+claim adjudications or KYC checks; the tools do not know or care what the
+decision means.
+
+The point of the exercise is the last step: you edit one byte of the exported
+bundle, or delete its newest entry, and verification fails with a specific
+reason. Try that with a text log.
 
 ### See it in action
 
-> **CONTRIBUTOR TODO: add demo links**
->
-> This section is RECOMMENDED but optional.
->
-> **Add links to:**
-> - Arcade interactive demos (preferred)
-> - YouTube/video walkthroughs
-> - Live demo instances (if available)
->
-> This helps users see the value before deploying. Many users don't have immediate access to deployment environments, so demos are crucial.
->
-> **Example:**
-> - [Try the interactive demo](https://example.com/interactive-demo-link)
-> - [Watch the 3-minute walkthrough](https://example.com/demo-video)
+There is no hosted demo or video for this quickstart. The fastest way to see the
+end-to-end behaviour without a cluster is the laptop companion repository, which
+runs the same ledger and the same four tools against a local compose stack and
+shows captured output for every step:
+
+- [Prove what your agents did — five-minute laptop run](https://github.com/jkershawrh/are-ledger-quickstart)
+- [The producer side: a Praxis gateway demo that writes real agent decisions into the ledger](https://github.com/jkershawrh/are-immutable-ledger/tree/main/demo/praxis-audit)
 
 ### Architecture diagrams
 
-> **CONTRIBUTOR TODO: add architecture diagram**
->
-> This section is REQUIRED.
->
-> **Include:**
-> - A clear architecture diagram showing components and data flow
-> - Put image files in `docs/images/` folder
-> - Use descriptive filenames (e.g., `architecture-overview.png`)
-> - Add alt text for accessibility
->
-> **Example:**
-> ```
-> ![Architecture diagram showing data flow from user input through LLM to output](docs/images/architecture-overview.png)
-> ```
->
-> Optionally add a brief explanation of the diagram below the image.
+[![Architecture diagram: producers write through an authenticated REST gateway into a hash-chained ledger backed by PostgreSQL; consumer tools export an evidence bundle and a separate verifier recomputes hashes, links, sequence and the recorded chain tip offline](docs/images/architecture-overview.svg)](docs/images/architecture-overview.svg)
 
+Two paths share one gateway. On the write path, producers (an agent, an API
+gateway, CI/CD, a database audit feed) post a decision; the ledger appends it to
+the chain for that `entry_type` and updates the chain tip in the same
+transaction. On the read path, the consumer tools page through `/api/entries`,
+write an evidence bundle, and hand it to a verifier that never calls the ledger.
+The verifier only needs the bundle and a Python 3.9+ interpreter.
 
 ## Requirements
 
-> _This section groups all prerequisites users need before deploying_
-
 ### Minimum hardware requirements
 
-> **CONTRIBUTOR TODO: add minimum hardware requirements**
->
-> This section is REQUIRED. Be SPECIFIC - don't say "GPU", say exactly which GPU.
->
-> **Include:**
-> - CPU: specify cores, requests, and limits
-> - Memory: specify GiB, requests, and limits  
-> - GPU: exact models (e.g., "NVIDIA A10, A100, L40S, or T4")
-> - Storage: if significant storage is needed
->
-> If your quickstart deploys a model, list the model's resource requirements separately.
->
-> **Example:**
->
-> **Application:**
-> - CPU: 2 vCPU (request) / 4 vCPU (limit)
-> - Memory: 4 GiB (request) / 8 GiB (limit)
->
-> **LLM (if deploying a model):**
-> - CPU: 4 vCPU (request) / 8 vCPU (limit)
-> - Memory: 16 GiB (request) / 32 GiB (limit)
-> - GPU: 1 NVIDIA GPU (A10, A100, L40S, T4, or similar)
->
-> > **Note**: If using MaaS (external model endpoint), GPU is not required.
+This quickstart deploys no model and needs no GPU. Three small pods, one
+persistent volume:
+
+| Component | CPU request / limit | Memory request / limit |
+|---|---|---|
+| PostgreSQL | 100m / 500m | 256Mi / 512Mi |
+| Ledger service | 100m / 500m | 64Mi / 256Mi |
+| REST gateway | 100m / 500m | 128Mi / 512Mi |
+| **Total** | **300m / 1.5 vCPU** | **448Mi / 1.25Gi** |
+
+- **Storage:** one `ReadWriteOnce` volume, 5 GiB requested
+  (`postgres-data`). Any default StorageClass works; tested with
+  `ocs-storagecluster-ceph-rbd`.
+- **Cluster:** any OpenShift worker. No GPU nodes, no machine sets, no
+  OpenShift AI installation required.
 
 ### Minimum software requirements
 
-> **CONTRIBUTOR TODO: add minimum software requirements**
->
-> This section is REQUIRED. Be SPECIFIC about versions.
->
-> **Include:**
-> - OpenShift version (e.g., "OpenShift 4.14 or later")
-> - OpenShift AI version (e.g., "OpenShift AI 2.22 or later")
-> - Other platform dependencies (operators, services)
-> - Client tools (oc CLI, helm, etc.)
->
-> **BAD:** "Requires OpenShift AI"  
-> **GOOD:** "Tested with OpenShift AI 2.22-2.25 on OpenShift 4.14+"
+- **Red Hat OpenShift 4.14 or later.** Tested on OpenShift 4.18.16.
+- **`oc` CLI 4.14 or later**, authenticated to the cluster. Tested with 4.21.12.
+- **Python 3.9 or later** on the machine that runs the consumer tools. Standard
+  library only — nothing to `pip install`, no SDK, no gRPC.
+- **Network access** from that machine to the OpenShift Route, and from the
+  cluster to `ghcr.io` and `quay.io` for the three images.
 
 ### Required user permissions
 
-> **CONTRIBUTOR TODO: add user permissions**
->
-> This section is REQUIRED. Be clear about what permissions are needed.
->
-> **Options:**
-> - Regular user with standard permissions (preferred!)
-> - Namespace admin
-> - Cluster admin (only if absolutely necessary - explain why)
->
-> **Example:**
->
-> This quickstart can be deployed by any user with:
-> - Permission to create projects/namespaces
-> - Permission to deploy applications via Helm
-> - No cluster admin access required
+A regular user with standard permissions is enough. You need:
 
+- permission to create a project (`oc new-project`), or an existing project you
+  can deploy into;
+- permission to create Deployments, Services, Routes, ConfigMaps, Secrets and
+  PersistentVolumeClaims in that project.
+
+No cluster-admin, no SCC changes, no `anyuid`. All three pods run under the
+default `restricted-v2` security context constraint with an arbitrary UID.
 
 ## Deploy
 
-> _This section contains all deployment instructions_
-
 ### Prerequisites
 
-> **CONTRIBUTOR TODO: verify and update prerequisites**
->
-> List specific items users must have/do BEFORE running installation commands.
->
-> **Include:**
-> - Access to specific platforms/clusters
-> - CLI tools installed (with version requirements)
-> - Authentication/credentials needed
-> - Network access requirements
->
-> **Example:**
->
-> Before deploying, ensure you have:
-> - Access to a Red Hat OpenShift cluster with OpenShift AI 2.22+ installed
-> - `oc` CLI (version 4.14+) installed and authenticated
-> - `helm` CLI (version 3.12+) installed
-> - API key for your model endpoint (if using MaaS)
+Before deploying, make sure you have:
+
+- access to an OpenShift 4.14+ cluster, and `oc login` already done;
+- `oc` and `python3` on your PATH;
+- outbound access to `ghcr.io` (ledger and gateway images) and `quay.io`
+  (PostgreSQL image) from the cluster.
 
 ### Installation
 
-> **CONTRIBUTOR TODO: customize installation steps**
->
-> Provide STEP-BY-STEP instructions. Assume users have limited knowledge.
->
-> **Include:**
-> - Clear numbered steps
-> - Exact commands to run (users should be able to copy/paste)
-> - Explanation of what each major step does
-> - Any configuration choices users need to make
->
-> Test these steps yourself on a fresh environment to ensure they work!
->
-> **Key things to update:**
-> - Replace "my-quickstart" and "YOUR_QUICKSTART_NAME" with your actual names
-> - Add any additional --set flags specific to your quickstart
-> - If your quickstart requires a model, keep the model options section below
-> - If your quickstart does NOT require a model, remove the model options section below entirely
-
 1. Clone the repository:
-```bash
-git clone https://github.com/rh-ai-quickstart/YOUR_QUICKSTART_NAME.git
-cd YOUR_QUICKSTART_NAME
-```
 
-2. Create a new OpenShift project:
-```bash
-PROJECT="my-quickstart"
-oc new-project ${PROJECT}
-```
+   ```bash
+   git clone https://github.com/rh-ai-quickstart/agent-audit-trail.git
+   cd agent-audit-trail
+   ```
 
-3. Install using Helm:
+2. Deploy the stack:
 
-```bash
-helm install my-quickstart ./chart --namespace ${PROJECT}
-```
+   ```bash
+   PROJECT=agent-audit-trail ./openshift/deploy.sh
+   ```
 
-#### If your quickstart requires a model
+   The script creates the project, generates the database passwords and the
+   gateway bearer token into Secrets, builds a ConfigMap from `schema/`, applies
+   `openshift/`, and waits for the three Deployments. It prints two exports:
 
-**Option A: Use your own model (MaaS - Model as a Service)**
+   ```text
+     gateway ready at https://gateway-agent-audit-trail.apps.example.com
 
-If you have an existing model endpoint, provide the model name, endpoint, and API key:
-```bash
-helm install my-quickstart ./chart --namespace ${PROJECT} \
-  --set model.name=YOUR_MODEL_NAME \
-  --set model.endpoint=YOUR_MODEL_ENDPOINT \
-  --set model.api_key=YOUR_API_KEY
-```
+     export LEDGER=https://gateway-agent-audit-trail.apps.example.com
+     export LEDGER_TOKEN=...
+   ```
 
-> **Note**: The `model.endpoint` should be the full URL including protocol and port if needed (e.g., `https://my-model.example.com` or `http://my-model:8080`).
+   Copy those two lines into your shell. Everything below uses them.
 
-**Option B: Deploy with a model included in the chart**
+   To use your own images instead of the published pins:
 
-If you don't provide any model configuration, the chart will deploy a default model on your cluster:
-```bash
-helm install my-quickstart ./chart --namespace ${PROJECT}
-```
+   ```bash
+   LEDGER_IMAGE=quay.io/me/are-immutable-ledger:dev \
+   GATEWAY_IMAGE=quay.io/me/are-ledger-gateway:dev \
+   ./openshift/deploy.sh
+   ```
 
-> **Note**: Option B requires a GPU available in your cluster for the LLM deployment. See [Minimum hardware requirements](#minimum-hardware-requirements) for details. You must add your own model InferenceService template under `chart/templates/` for this option to work.
+3. Write the sample decisions:
 
-#### Testing model access (before deploying)
+   ```bash
+   ./seed_demo.py
+   ```
 
-If you are bringing your own model (Option A), you can verify the endpoint is reachable **before** installing the chart:
+   ```text
+     ok      agent.decision   praxis-gateway   position 1
+     ok      agent.decision   praxis-gateway   position 2
+     ok      db.access        postgres-audit   position 1
+     ok      agent.decision   praxis-gateway   position 3
+     ok      deploy.change    ci-pipeline      position 1
+     ok      agent.decision   praxis-gateway   position 4
 
-```bash
-oc run test-model-access --rm -it --restart=Never \
-  --image=registry.access.redhat.com/ubi9/ubi-minimal:latest \
-  -- /bin/sh -c 'curl -sf --max-time 10 \
-    -H "Authorization: Bearer YOUR_API_KEY" \
-    -H "Content-Type: application/json" \
-    -d "{\"model\": \"YOUR_MODEL_NAME\", \"messages\": [{\"role\": \"user\", \"content\": \"Say hello in one word.\"}], \"max_tokens\": 10}" \
-    "YOUR_MODEL_ENDPOINT/v1/chat/completions" && echo "" && echo "SUCCESS" || echo "FAILED"'
-```
+     ledger holds 6 entries (6 new in this run, 0 from earlier runs)
+     one investigation: inc-2026-1209-7f3a (4 entries, 2 sources)
+   ```
 
-Replace `YOUR_API_KEY`, `YOUR_MODEL_NAME`, and `YOUR_MODEL_ENDPOINT` with your actual values.
+   Every entry carries an idempotency key, so running the seed again adds
+   nothing. The content says it is synthetic, and it is.
+
+4. Export the evidence:
+
+   ```bash
+   ./ledger_export.py --out evidence.json
+   ```
+
+   ```text
+   wrote evidence.json
+     entries          6 (server reported 6)
+     complete         yes
+     agent.decision                                  4 entries  positions 1..4
+     db.access                                       1 entries  positions 1..1
+     deploy.change                                   1 entries  positions 1..1
+   ```
+
+5. Verify it offline. The verifier does not need `LEDGER` or `LEDGER_TOKEN`, and
+   works with the network unplugged:
+
+   ```bash
+   ./ledger_verify.py evidence.json
+   ```
+
+   ```text
+   Bundle verification (offline)
+     entries          6 (server reported 6)
+     complete export  yes
+
+     agent.decision                           VALID          4 entries  positions 1..4
+     db.access                                VALID          1 entries  positions 1..1
+     deploy.change                            VALID          1 entries  positions 1..1
+
+     All chains verified: hashes and links recomputed locally, tail matches recorded tip.
+   ```
+
+6. Prove that the check bites. Change one byte of content in the bundle and
+   verify again:
+
+   ```bash
+   python3 - <<'PY'
+   import json
+   b = json.load(open("evidence.json"))
+   for e in b["entries"]:
+       if e["entry_type"] == "agent.decision" and e["chain_position"] == 2:
+           e["content_raw"] = e["content_raw"].replace("Denied", "DENIED")
+   json.dump(b, open("tampered.json", "w"))
+   PY
+   ./ledger_verify.py tampered.json; echo "exit=$?"
+   ```
+
+   ```text
+     agent.decision                           INVALID        4 entries  positions 1..4
+         - position 2 (7e86de1c-7584-4ca6-9d94-743d133ad0a4): hash mismatch, stored 8c469fdd996688bc..., recomputed 21bbb03e1b000908...
+
+     VERIFICATION FAILED - do not treat this bundle as evidence.
+   exit=1
+   ```
+
+   Deleting the newest entry is caught too, by the recorded tip, because there
+   is no successor left to break a link. Restore `evidence.json` and trace the
+   incident instead:
+
+   ```bash
+   ./ledger_trace.py
+   ```
+
+   ```text
+   Correlation (multiple)
+     6 entries, 3 source(s), 3 entry type(s)
+     sources   ci-pipeline, postgres-audit, praxis-gateway
+
+     2026-12-09 22:34:20.622  praxis-gateway   agent.decision  action=Allowed tool=hr.read_compensation
+     2026-12-09 22:34:20.824  praxis-gateway   agent.decision  action=Denied tool=hr.read_ssn
+     2026-12-09 22:34:21.009  postgres-audit   db.access       action=Read
+     2026-12-09 22:34:21.183  praxis-gateway   agent.decision  action=Modified tool=hr.read_ssn
+     2026-12-09 22:34:21.284  ci-pipeline      deploy.change   status=succeeded
+     2026-12-09 22:34:21.421  praxis-gateway   agent.decision  action=Allowed tool=hr.list_team
+
+     Cross-system links (same correlation id, different source_id):
+       inc-2026-1209-7f3a: 4 entries
+   ```
 
 ### Validating the deployment
 
-> **CONTRIBUTOR TODO: add validation steps**
->
-> Tell users how to verify the deployment was successful.
->
-> **Include:**
-> - Commands to check pod status
-> - How to access the application (routes, URLs)
-> - How to verify functionality (e.g., "run helm test")
-> - Expected output/behavior
->
-> **Example:**
->
-> 1. Check all pods are running:
->    ```bash
->    oc get pods -n ${PROJECT}
->    ```
->    
-> 2. Get the application URL:
->    ```bash
->    echo https://$(oc get route/my-app -n ${PROJECT} --template='{{.spec.host}}')
->    ```
->    
-> 3. Test the endpoint is responding:
->    ```bash
->    curl -s https://$(oc get route/my-app -n ${PROJECT} --template='{{.spec.host}}')/health
->    ```
->
-> If your quickstart uses a model, you can run the included Helm test:
-> ```bash
-> helm test my-quickstart --namespace ${PROJECT}
-> ```
->
-> If your quickstart does not use a model, remove the helm test step and add your own validation steps.
+1. All three pods are running and ready:
 
-### Delete
+   ```bash
+   oc get pods -n $PROJECT
+   ```
 
-> **CONTRIBUTOR TODO: verify deletion steps**
->
-> Provide clear instructions to cleanly remove the deployment.
->
-> **Include:**
-> - Command to uninstall via Helm
-> - Any manual cleanup needed (secrets, PVCs, etc.)
-> - How to verify complete removal
->
-> Users should be able to return their environment to pre-deployment state.
->
-> **Example:**
->
-> To completely remove the deployment:
->
-> 1. Uninstall the Helm release:
->    ```bash
->    helm uninstall my-quickstart --namespace ${PROJECT}
->    ```
->
-> 2. (Optional) Delete the project:
->    ```bash
->    oc delete project ${PROJECT}
->    ```
+   ```text
+   NAME                       READY   STATUS    RESTARTS   AGE
+   gateway-66fd9db98f-cm4mn   1/1     Running   0          6m
+   ledger-844c55f4c6-nblpn    1/1     Running   0          6m
+   postgres-7cc4fc56b6-r5wk8  1/1     Running   0          6m
+   ```
+
+2. The gateway answers through the Route, and refuses anonymous callers:
+
+   ```bash
+   curl -s "$LEDGER/healthz"; echo
+   curl -s -o /dev/null -w '%{http_code}\n' "$LEDGER/api/entries"
+   ```
+
+   ```text
+   {"status":"ok","service":"are-ledger-gateway"}
+   401
+   ```
+
+3. The ledger reports healthy chains, and the app role really cannot delete:
+
+   ```bash
+   oc exec -n $PROJECT deploy/postgres -- \
+     psql -U ledger_app -d ledger -c "DELETE FROM are_ledger.ledger_entries"
+   ```
+
+   ```text
+   ERROR:  permission denied for table ledger_entries
+   ```
+
+4. `./ledger_verify.py evidence.json` exits `0`. Exit codes are CI-friendly:
+   `0` verified, `1` failed, `2` unusable bundle.
+
+## Delete
+
+Delete the project; that removes the Deployments, Services, Route, Secrets,
+ConfigMap and the `postgres-data` PersistentVolumeClaim, so nothing is retained:
+
+```bash
+oc delete project $PROJECT
+```
+
+The evidence bundles you exported are files outside the cluster and are
+unaffected. That is deliberate: they are the part meant to outlive the ledger.
+
+## Security considerations
+
+Read this before describing the output as evidence. The design is honest about
+what it can and cannot do, and so should you be.
+
+### Tamper-evident, not tamper-proof
+
+| Question | Answer |
+|---|---|
+| Can the application rewrite or delete entries? | No. `ledger_app` holds `INSERT` and `SELECT` only, and the service verifies that at startup and refuses to serve otherwise. |
+| Can someone with database or cluster access? | Yes. The superuser that created the tables, anyone who can read the `ledger-db` Secret, a cluster admin, or anyone with the volume or a backup can rewrite history directly. The hash chain makes that **detectable later**, not impossible. |
+| Can someone who holds an exported bundle alter it? | No, without failing verification: every hashed field, link, sequence number and the recorded chain tip is re-derived locally. |
+| Can someone delete entries **before** you export? | The bundle is then internally consistent and verifies `VALID`. This is the boundary of the guarantee, and it is why you anchor the tip outside the cluster. |
+| Does the ledger prove the decision was correct? | No. It proves a writer asserted it and that the assertion was not changed afterwards. Integrity, not truth. |
+
+The practical consequence: **an export is evidence only relative to a copy you
+already hold elsewhere.** Keep the tip hash, or the bundle itself, in a system
+the ledger's administrators do not control — a WORM bucket, a ticketing system,
+a transparency log, an RFC 3161 timestamp, or a second organisation. On the next
+audit, compare. Without that, a compromised ledger produces a perfect-looking
+bundle.
+
+### What to decide before production
+
+- **Gateway token is a write credential.** Anyone with it can write entries.
+  It is generated per deployment and stored in a Secret; rotate it, and put the
+  Route behind an identity-aware proxy or mTLS. One token for all producers
+  means no per-producer attribution — write that into your risk register or add
+  per-producer credentials before relying on `source_id`.
+- **The Route is public by design here.** Edge TLS terminates at the router.
+  Restrict it (`oc annotate route gateway haproxy.router.openshift.io/ip_whitelist=...`)
+  or make it internal (`oc annotate route gateway serving.openshift.io/route-visibility=internal`)
+  if the consumers do not need the internet.
+- **Database traffic is plaintext inside the cluster** (`sslmode=disable`).
+  Acceptable on a single-tenant cluster; enable PostgreSQL TLS if the network is
+  shared or the volume is remote.
+- **Content is stored verbatim and forever.** Whatever you write into `content`
+  is in the ledger and in every export. Personal data in an immutable store
+  collides with erasure obligations (GDPR Art. 17, CCPA): redact **before**
+  writing, or store a token and keep the mapping elsewhere. The sample models
+  this with a `Modified` redaction step rather than writing the SSN.
+- **Signatures are carried, not checked.** `writer_signature` and
+  `attestation_report` bytes are covered by the entry hash, but the shipped
+  verifier does not resolve `signer_key_reference` or validate a signature.
+  Proving *who* wrote an entry needs key distribution, rotation and a verifier
+  you write. Key custody is the hard part of going from "tamper-evident" to
+  "attributable".
+- **Timestamps are acceptance times.** `written_ts` is the ledger's clock when
+  it accepted the write; producer clocks vary. Do not build a legal timeline on
+  them without an external time source.
+- **No rate limiting.** A valid token can write without bound. Set quotas and
+  Route rate limits before exposing this to untrusted producers.
+- **This is a single-replica reference deployment.** One ledger pod, one
+  ReadWriteOnce volume: a node failure is downtime, not data loss. High
+  availability, backup/restore drills and retention policy are production work,
+  not quickstart work.
+- **Verifier provenance matters.** `ledger_verify.py` is what turns bytes into a
+  verdict. Ship it, pin it, and review changes to it as carefully as the ledger
+  itself.
 
 ## Repository structure
 
-> **CONTRIBUTOR TODO: update the file tree**
->
-> Show the organization of your repository so contributors understand where things are.
->
-> Update this to reflect your actual structure - add application code directories, additional config folders, etc.
->
-> Keep it concise - don't list every single file, just the important directories and key files.
-
-```
+```text
 .
-├── chart/                    # Helm chart for deploying the quickstart
-│   ├── Chart.yaml            # Chart metadata
-│   ├── values.yaml           # Default configuration values (model info, resources, etc.)
-│   └── templates/            # Kubernetes resource templates
-│       ├── test-model-access.yaml  # Helm test for verifying model connectivity
-│       └── ...               # Add your templates here (deployments, services, etc.)
-├── docs/
-│   └── images/               # Architecture diagrams and screenshots
-└── README.md
+├── docs/images/
+│   └── architecture-overview.svg   # diagram used above
+├── openshift/
+│   ├── deploy.sh                   # create project, secrets, ConfigMap, apply
+│   ├── kustomization.yaml
+│   ├── postgres.yaml               # PVC, Deployment, Service
+│   ├── ledger.yaml                 # ledger service
+│   ├── gateway.yaml                # REST gateway, Service and Route
+│   └── init/apply.sh               # schema hook run at database init
+├── schema/                         # vendored ledger schema, applied at init
+├── fixtures/praxis-evidence.json   # a real 27-record export, for offline tests
+├── tests/test_offline_verify.py    # stdlib unittest suite, no cluster needed
+├── _common.py                      # hashing and REST helpers
+├── ledger_export.py                # write a portable evidence bundle
+├── ledger_verify.py                # verify a bundle offline
+├── ledger_trace.py                 # one incident, many systems
+├── ledger_siem_tail.py             # JSON lines into a SIEM
+└── seed_demo.py                    # six synthetic decisions
 ```
-
-> **EXAMPLE:** If your quickstart includes application source code (e.g., a web UI, API server), add it as a sibling directory to chart/. For example:
-> ```
-> ├── my-app/                 # Application source code
-> │   ├── app.py
-> │   ├── Containerfile
-> │   └── requirements.txt
-> ```
 
 ## References
 
-> **CONTRIBUTOR TODO: add relevant links**
->
-> This section is RECOMMENDED but optional.
->
-> **Include links to:**
-> - Official documentation for technologies used
-> - Blog posts or articles about the use case
-> - Research papers or whitepapers
-> - Related quickstarts or examples
-> - Partner/vendor documentation
->
-> **Example:**
-> - [OpenShift AI Documentation](https://docs.redhat.com/en/openshift-ai)
-> - [LangChain Documentation](https://langchain.com/docs)
-> - [Blog: Building HIPAA-Compliant AI Applications](https://example.com/blog)
->
-> _Remove this section entirely if you have no references to add._
+- [Immutable Ledger for Agentic Systems](https://github.com/jkershawrh/are-immutable-ledger) — the ledger itself, Apache-2.0, including `deploy/harden-roles.sql` and the Praxis producer demo.
+- [OpenShift security context constraints](https://docs.redhat.com/en/documentation/openshift_container_platform/latest/html/authentication_and_authorization/managing-pod-security-policies) — why all three pods run as arbitrary UIDs.
+- [OpenShift Routes and TLS termination](https://docs.redhat.com/en/documentation/openshift_container_platform/latest/html/networking/configuring-routes)
+- [NIST SP 800-92, Guide to Computer Security Log Management](https://csrc.nist.gov/pubs/sp/800/92/final) — the log-integrity problem in regulator language.
+- [RFC 3161 timestamping](https://www.rfc-editor.org/rfc/rfc3161) — one way to anchor a chain tip outside your own infrastructure.
 
 ## Technical details
 
-> **CONTRIBUTOR TODO: add technical deep dive**
->
-> This section is OPTIONAL.
->
-> **Use this for:**
-> - How the components work together technically
-> - Implementation details developers would want to know
-> - Model details (size, quantization, context window)
-> - API endpoints and integration points
-> - Performance characteristics
->
-> This is where technical depth goes - the earlier sections focus on the use case.
->
-> _Remove this section if not needed._
+The ledger is a Rust service with a PostgreSQL backend. Entries are grouped into
+independent chains by `entry_type`; each entry's V3 hash commits to every
+identifying field (content, actor, source, correlation id, idempotency key,
+input hash, writer signature bytes, attestation bytes, chain position,
+timestamp, previous hash). Each write also advances a persisted tip anchor in
+the same transaction, which is what lets verification detect a deleted chain
+tail.
+
+The REST gateway is a small FastAPI service in front of the ledger's gRPC API.
+It adds the bearer token, preserves the historical 400-on-bad-query contract,
+and exposes `/healthz` unauthenticated so probes and load balancers work.
+
+On OpenShift the database is `quay.io/sclorg/postgresql-16-c9s`, chosen because
+it runs under `restricted-v2` with an arbitrary UID. The schema is applied once,
+by a shell hook the image sources after `initdb`, from a ConfigMap built out of
+`schema/`. The hook creates the `ledger` database, applies migrations 001–009,
+and sets `ledger_app`'s password from the `ledger-db` Secret — so no credential
+lives in a SQL file.
+
+Schema files 001–008 and the four consumer tools are vendored from
+`are-immutable-ledger` at tag `v0.3.1`; `009_permissions.sql` is the upstream
+`demo/postgres-init/03-permissions.sql` with the development password removed.
+Both application images are multi-arch (`linux/amd64`, `linux/arm64`) and
+labelled with `org.opencontainers.image.{source,version,revision}`; inspect them
+with `podman manifest inspect` or `docker buildx imagetools inspect` before
+trusting the pins.
 
 ## Tags
 
-> **CONTRIBUTOR TODO: add metadata and tags for publication**
->
-> Tags are REQUIRED for publication to redhat.com catalog.
->
-> **Fill in:**
-> - **Title:** (must match H1 heading, max 64 chars)
-> - **Description:** (must match short description, max 160 chars)
-> - **Industry:** ONE from the list in CONTRIBUTING.md (e.g., Healthcare, Retail, Financial Services)
-> - **Product:** Primary Red Hat product (e.g., OpenShift AI, OpenShift, RHEL)
-> - **Use case:** Optional descriptor (e.g., security, automation, productivity)
-> - **Partner:** Optional, list partners if applicable (e.g., NVIDIA, Intel)
->
-> **Example:**
->
-> **Title:** Protect patient data with LLM guardrails  
-> **Description:** Deploy HIPAA-compliant AI assistants for healthcare with built-in data protection and audit logging  
-> **Industry:** Healthcare provider  
-> **Product:** OpenShift AI  
-> **Use case:** Security, compliance  
-> **Partner:** N/A  
+- **Industry:** Banking and securities
+- **Product:** Red Hat OpenShift
+- **Use case:** Security, compliance, audit
+- **Partner:** N/A

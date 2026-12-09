@@ -1,0 +1,7 @@
+# Generated during the quickstart, never committed
+evidence.json
+tampered.json
+*.local.json
+
+__pycache__/
+*.pyc

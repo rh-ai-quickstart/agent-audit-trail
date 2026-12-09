@@ -1,0 +1,110 @@
+# PostgreSQL for the ledger. The sclorg image is the OpenShift-native build:
+# it runs under the restricted-v2 SCC with an arbitrary UID, and it sources
+# *.sh hooks from /opt/app-root/src/postgresql-init after initdb. That is where
+# the `ledger-schema` ConfigMap is mounted, so a fresh volume gets the ledger
+# database, schema and application role before the service ever connects.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: agent-audit-trail
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: agent-audit-trail
+spec:
+  replicas: 1
+  # ReadWriteOnce volume: never run two writers during a rollout.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/part-of: agent-audit-trail
+    spec:
+      containers:
+        - name: postgres
+          image: quay.io/sclorg/postgresql-16-c9s:20261202
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            # The image requires at least one init action; the admin password
+            # is the one that does not make it create a `ledger` database
+            # behind init/apply.sh's back.
+            - name: POSTGRESQL_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ledger-db
+                  key: postgres-admin-password
+            # Read by init/apply.sh to create the database and rotate the
+            # restricted application role off the compose stack's development
+            # password.
+            - name: LEDGER_DATABASE
+              value: ledger
+            - name: LEDGER_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ledger-db
+                  key: ledger-app-password
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "pg_isready -q"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "pg_isready -q"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/pgsql/data
+            - name: schema
+              mountPath: /opt/app-root/src/postgresql-init
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+        - name: schema
+          configMap:
+            name: ledger-schema
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: agent-audit-trail
+spec:
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

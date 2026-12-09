@@ -1,0 +1,10 @@
+# `oc apply -k openshift/` deploys the stack into the current project.
+# Secrets and the schema ConfigMap are created by deploy.sh, which also
+# generates the passwords and the gateway token; apply this directory directly
+# only if you manage those yourself.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - postgres.yaml
+  - ledger.yaml
+  - gateway.yaml

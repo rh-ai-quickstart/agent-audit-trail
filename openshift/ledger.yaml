@@ -1,0 +1,89 @@
+# The ledger service: append-only storage, hash chains, tip anchors.
+# It connects as `ledger_app`, a role that can only INSERT and SELECT on
+# ledger_entries, and it checks that at startup before serving traffic.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger
+  labels:
+    app.kubernetes.io/name: ledger
+    app.kubernetes.io/part-of: agent-audit-trail
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ledger
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ledger
+        app.kubernetes.io/part-of: agent-audit-trail
+    spec:
+      containers:
+        - name: ledger
+          image: ghcr.io/jkershawrh/are-immutable-ledger:0.3.1
+          ports:
+            - name: grpc
+              containerPort: 19092
+            - name: health
+              containerPort: 8080
+            - name: metrics
+              containerPort: 8083
+          env:
+            # Must come first: Kubernetes only expands $(VAR) references to
+            # variables declared earlier in the same list.
+            - name: LEDGER_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ledger-db
+                  key: ledger-app-password
+            - name: ARE_LEDGER_DB_CONNECTION_STRING
+              value: "host=postgres port=5432 user=ledger_app password=$(LEDGER_APP_PASSWORD) dbname=ledger sslmode=disable"
+            - name: ARE_LEDGER_GRPC_PORT
+              value: "19092"
+            - name: ARE_LEDGER_HEALTH_PORT
+              value: "8080"
+            - name: ARE_LEDGER_METRICS_PORT
+              value: "8083"
+          # /readyz fails while the database is unreachable and fails closed if
+          # the periodic chain verification has found a broken chain.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger
+  labels:
+    app.kubernetes.io/name: ledger
+    app.kubernetes.io/part-of: agent-audit-trail
+spec:
+  selector:
+    app.kubernetes.io/name: ledger
+  ports:
+    - name: grpc
+      port: 19092
+      targetPort: grpc
+    - name: health
+      port: 8080
+      targetPort: health
+    - name: metrics
+      port: 8083
+      targetPort: metrics
