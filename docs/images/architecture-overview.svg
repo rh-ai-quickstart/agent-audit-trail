@@ -54,7 +54,7 @@
 
   <!-- Gateway down to readers -->
   <path class="dash" d="M 385 160 L 385 300 L 122 300 L 122 372" marker-end="url(#arrow)"/>
-  <text class="t l" x="150" y="290">read: /api/entries · /api/verify</text>
+  <text class="t l" x="150" y="290">reads /api/entries · /api/verify</text>
 
   <!-- Row 2: read path -->
   <rect class="box" x="24" y="376" width="196" height="128" rx="8"/>
@@ -84,9 +84,9 @@
   <text class="t l" x="490" y="428">verify</text>
 
   <rect x="832" y="376" width="196" height="128" rx="8" fill="#eef4ee" stroke="#3e8635" stroke-width="1.5"/>
-  <text class="t h" x="852" y="406">No trust in the server</text>
+  <text class="t h" x="852" y="406">No trust required</text>
   <text class="t s" x="852" y="430">the verifier never calls</text>
-  <text class="t s" x="852" y="450">the ledger or the gateway</text>
+  <text class="t s" x="852" y="450">the ledger or gateway</text>
   <text class="t s" x="852" y="474">tamper-evident, not</text>
   <text class="t s" x="852" y="492">tamper-proof</text>
 </svg>
