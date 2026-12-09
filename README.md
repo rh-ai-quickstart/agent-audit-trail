@@ -465,10 +465,47 @@ lives in a SQL file.
 Schema files 001–008 and the four consumer tools are vendored from
 `are-immutable-ledger` at tag `v0.3.1`; `009_permissions.sql` is the upstream
 `demo/postgres-init/03-permissions.sql` with the development password removed.
-Both application images are multi-arch (`linux/amd64`, `linux/arm64`) and
-labelled with `org.opencontainers.image.{source,version,revision}`; inspect them
-with `podman manifest inspect` or `docker buildx imagetools inspect` before
-trusting the pins.
+
+### Container images
+
+Two images are pinned in the manifests, both built by the ledger project's own
+release workflow from `are-immutable-ledger` tag `v0.3.1`, both multi-arch and
+labelled with `org.opencontainers.image.{source,version,revision}`:
+
+```text
+ghcr.io/jkershawrh/are-immutable-ledger:0.3.1
+  linux/amd64  sha256:e4ea0d92d49e6d5431004bac70adde029711ac8d1b391ae3ea540dbbac4ab209
+  linux/arm64  sha256:38997f98c7fd82a5ede83ca5b07df7f212a54f88f2fe5f566f99248b55fa57b7
+
+ghcr.io/jkershawrh/are-ledger-gateway:0.3.1
+  linux/amd64  sha256:eff720a8a6edba2084163aed9018479872dbd581f559f406dbbaa4e3d3f14559
+  linux/arm64  sha256:204d56ce4b49eb9dfb6a871568858598a8bd803e60b7bfb208d0e74100c5ee2f
+```
+
+Check that the tag still resolves to the digest for your architecture before
+relying on it — a moved tag is what a supply-chain attack against this
+quickstart looks like:
+
+```bash
+podman pull --platform linux/amd64 ghcr.io/jkershawrh/are-immutable-ledger:0.3.1
+podman image inspect --format '{{.Digest}}' ghcr.io/jkershawrh/are-immutable-ledger:0.3.1
+```
+
+Build them yourself if your policy forbids third-party registries. Both
+`Dockerfile`s live in `are-immutable-ledger` (the ledger at the repository root,
+the gateway at `api/Dockerfile`), and `deploy.sh` accepts replacements:
+
+```bash
+LEDGER_IMAGE=quay.io/you/are-immutable-ledger:dev \
+GATEWAY_IMAGE=quay.io/you/are-ledger-gateway:dev \
+./openshift/deploy.sh
+```
+
+Scan whatever you deploy. The ledger is built from a Cargo-locked dependency
+set and the gateway from a pinned Python base image, and neither is scanned on
+your behalf by this quickstart: run your own `trivy image`, `grype` or registry
+scanner against them and against your own rebuilds, and treat a finding in the
+ledger or gateway as a finding in the audit evidence you produce from it.
 
 ## Tags
 
