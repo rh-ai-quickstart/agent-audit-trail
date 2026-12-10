@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploy the ledger stack on OpenShift and print the two variables the
-# consumer scripts need.
+# Deploy the ledger stack on OpenShift and print the three variables the
+# consumer scripts and the validation steps need.
 #
 #   ./openshift/deploy.sh                       # project "agent-audit-trail"
 #   PROJECT=my-audit ./openshift/deploy.sh      # your own project name
@@ -81,5 +81,5 @@ token=$(oc get secret ledger-gateway -n "$PROJECT" -o jsonpath='{.data.api-token
 [ -n "$host" ] || die "route/gateway has no host"
 
 info "gateway ready at https://$host"
-printf '\n  export LEDGER=https://%s\n  export LEDGER_TOKEN=%s\n\n  next: ./seed_demo.py\n\n' \
-    "$host" "$token"
+printf '\n  export PROJECT=%s\n  export LEDGER=https://%s\n  export LEDGER_TOKEN=%s\n\n  next: ./seed_demo.py\n\n' \
+    "$PROJECT" "$host" "$token"

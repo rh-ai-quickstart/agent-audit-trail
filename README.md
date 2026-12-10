@@ -79,11 +79,9 @@ an SSN read, is allowed a scoped read, and has its output modified by a
 redaction step — because sensitive-data decisions are the easiest to reason
 about. Swap the producer and the same pipeline carries payment authorisations,
 claim adjudications or KYC checks; the tools do not know or care what the
-decision means.
-
-The point of the exercise is the last step: you edit one byte of the exported
-bundle, or delete its newest entry, and verification fails with a specific
-reason. Try that with a text log.
+decision means. The point of the exercise is the last step: you edit one byte of
+the exported bundle, or delete its newest entry, and verification fails with a
+specific reason. Try that with a text log.
 
 ### See it in action
 
@@ -170,21 +168,24 @@ Before deploying, make sure you have:
 2. Deploy the stack:
 
    ```bash
-   PROJECT=agent-audit-trail ./openshift/deploy.sh
+   ./openshift/deploy.sh
    ```
 
-   The script creates the project, generates the database passwords and the
-   gateway bearer token into Secrets, builds a ConfigMap from `schema/`, applies
-   `openshift/`, and waits for the three Deployments. It prints two exports:
+   The script creates the project `agent-audit-trail` (override with
+   `PROJECT=my-audit`), generates the database passwords and the gateway bearer
+   token into Secrets, builds a ConfigMap from `schema/`, applies `openshift/`,
+   and waits for the three Deployments. It prints three exports:
 
    ```text
      gateway ready at https://gateway-agent-audit-trail.apps.example.com
 
+     export PROJECT=agent-audit-trail
      export LEDGER=https://gateway-agent-audit-trail.apps.example.com
      export LEDGER_TOKEN=...
    ```
 
-   Copy those two lines into your shell. Everything below uses them.
+   Copy those three lines into your shell. Everything below uses them — the
+   validation steps in particular need `$PROJECT`.
 
    To use your own images instead of the published pins:
 
@@ -239,6 +240,8 @@ Before deploying, make sure you have:
 
    ```text
    Bundle verification (offline)
+     source endpoint  https://gateway-agent-audit-trail.apps.example.com
+     filters          (none - full ledger)
      entries          6 (server reported 6)
      complete export  yes
 
@@ -247,6 +250,8 @@ Before deploying, make sure you have:
      deploy.change                            VALID          1 entries  positions 1..1
 
      All chains verified: hashes and links recomputed locally, tail matches recorded tip.
+     Note: writer signatures are covered by the hash but not cryptographically
+     checked here (that needs the key named by signer_key_reference).
    ```
 
 6. Prove that the check bites. Change one byte of content in the bundle and
@@ -265,12 +270,24 @@ Before deploying, make sure you have:
    ```
 
    ```text
+   Bundle verification (offline)
+     source endpoint  https://gateway-agent-audit-trail.apps.example.com
+     filters          (none - full ledger)
+     entries          6 (server reported 6)
+     complete export  yes
+
      agent.decision                           INVALID        4 entries  positions 1..4
-         - position 2 (7e86de1c-7584-4ca6-9d94-743d133ad0a4): hash mismatch, stored 8c469fdd996688bc..., recomputed 21bbb03e1b000908...
+         - position 2 (c77a8148-5147-43f9-9048-e9176cdced7e): hash mismatch, stored a19b877809a00e22..., recomputed c6dd708fe07967f6...
+     db.access                                VALID          1 entries  positions 1..1
+     deploy.change                            VALID          1 entries  positions 1..1
 
      VERIFICATION FAILED - do not treat this bundle as evidence.
    exit=1
    ```
+
+   Only the edited chain fails, and the message names the entry and both
+   digests. Entry ids, hashes and timestamps differ on your run — they are
+   generated per write — but the shape of the output does not.
 
    Deleting the newest entry is caught too, by the recorded tip, because there
    is no successor left to break a link. Restore `evidence.json` and trace the
@@ -284,17 +301,25 @@ Before deploying, make sure you have:
    Correlation (multiple)
      6 entries, 3 source(s), 3 entry type(s)
      sources   ci-pipeline, postgres-audit, praxis-gateway
+     window    2026-12-10 14:16:14.661 .. 2026-12-10 14:16:15.305
 
-     2026-12-09 22:34:20.622  praxis-gateway   agent.decision  action=Allowed tool=hr.read_compensation
-     2026-12-09 22:34:20.824  praxis-gateway   agent.decision  action=Denied tool=hr.read_ssn
-     2026-12-09 22:34:21.009  postgres-audit   db.access       action=Read
-     2026-12-09 22:34:21.183  praxis-gateway   agent.decision  action=Modified tool=hr.read_ssn
-     2026-12-09 22:34:21.284  ci-pipeline      deploy.change   status=succeeded
-     2026-12-09 22:34:21.421  praxis-gateway   agent.decision  action=Allowed tool=hr.list_team
+     2026-12-10 14:16:14.661  praxis-gateway           agent.decision               action=Allowed tool=hr.read_compensation
+     2026-12-10 14:16:14.819  praxis-gateway           agent.decision               action=Denied tool=hr.read_ssn
+     2026-12-10 14:16:14.926  postgres-audit           db.access                    action=Read
+     2026-12-10 14:16:15.060  praxis-gateway           agent.decision               action=Modified tool=hr.read_ssn
+     2026-12-10 14:16:15.162  ci-pipeline              deploy.change                status=succeeded
+     2026-12-10 14:16:15.305  praxis-gateway           agent.decision               action=Allowed tool=hr.list_team
 
      Cross-system links (same correlation id, different source_id):
        inc-2026-1209-7f3a: 4 entries
    ```
+
+   `ledger_trace.py` takes `--correlation-id` to narrow to one investigation
+   (`./ledger_trace.py --correlation-id inc-2026-1209-7f3a`) and otherwise
+   groups everything. To feed a SIEM instead of a bundle,
+   `./ledger_siem_tail.py --follow` writes one JSON line per entry to stdout and
+   keeps polling for new writes until you interrupt it; the banner line goes to
+   stderr, so the stream stays pipeable.
 
 ### Validating the deployment
 
@@ -305,11 +330,17 @@ Before deploying, make sure you have:
    ```
 
    ```text
-   NAME                       READY   STATUS    RESTARTS   AGE
-   gateway-66fd9db98f-cm4mn   1/1     Running   0          6m
-   ledger-844c55f4c6-nblpn    1/1     Running   0          6m
-   postgres-7cc4fc56b6-r5wk8  1/1     Running   0          6m
+   NAME                        READY   STATUS    RESTARTS      AGE
+   gateway-66fd9db98f-44vm5    1/1     Running   0             50s
+   ledger-844c55f4c6-bqhr2     1/1     Running   2 (45s ago)   50s
+   postgres-7cc4fc56b6-2xcx7   1/1     Running   0             50s
    ```
+
+   `RESTARTS` above zero on the ledger is expected on a first deploy: it exits
+   until PostgreSQL accepts connections and the init hook has created the
+   schema, then starts and stays up. A restart *after* the pod has been Ready
+   for a while is a real failure — `oc logs deployment/ledger --previous` shows
+   why it stopped.
 
 2. The gateway answers through the Route, and refuses anonymous callers:
 
@@ -323,7 +354,24 @@ Before deploying, make sure you have:
    401
    ```
 
-3. The ledger reports healthy chains, and the app role really cannot delete:
+3. The ledger reports its stored chains as valid, over the same authenticated
+   API:
+
+   ```bash
+   curl -s -H "Authorization: Bearer $LEDGER_TOKEN" "$LEDGER/api/verify" \
+     | python3 -c 'import json,sys; d=json.load(sys.stdin); print("all_valid:",
+       d["all_valid"]); [print("  %s valid=%s entries=%d" % (c["entry_type"],
+       c["chain_valid"], c["entries_checked"])) for c in d["chains"]]'
+   ```
+
+   ```text
+   all_valid: True
+     agent.decision valid=True entries=4
+     db.access valid=True entries=1
+     deploy.change valid=True entries=1
+   ```
+
+4. The application role cannot delete entries:
 
    ```bash
    oc exec -n $PROJECT deploy/postgres -- \
@@ -334,17 +382,24 @@ Before deploying, make sure you have:
    ERROR:  permission denied for table ledger_entries
    ```
 
-4. `./ledger_verify.py evidence.json` exits `0`. Exit codes are CI-friendly:
+5. `./ledger_verify.py evidence.json` exits `0`. Exit codes are CI-friendly:
    `0` verified, `1` failed, `2` unusable bundle.
 
 ## Delete
 
 Delete the project; that removes the Deployments, Services, Route, Secrets,
-ConfigMap and the `postgres-data` PersistentVolumeClaim, so nothing is retained:
+ConfigMap and the `postgres-data` PersistentVolumeClaim:
 
 ```bash
 oc delete project $PROJECT
 ```
+
+Deleting the claim discards the ledger — and with it any ability to answer a
+question about the entries that were in it. Whether the bytes are actually gone
+depends on your storage backend: a claim that was snapshotted, replicated or
+backed up by a storage operator survives the delete. Treat this as "stop paying
+for it", not as erasure, and check the reclaim policy of your StorageClass (and
+your backup retention) if erasure is the goal.
 
 The evidence bundles you exported are files outside the cluster and are
 unaffected. That is deliberate: they are the part meant to outlive the ledger.
@@ -358,7 +413,7 @@ what it can and cannot do, and so should you be.
 
 | Question | Answer |
 |---|---|
-| Can the application rewrite or delete entries? | No. `ledger_app` holds `INSERT` and `SELECT` only, and the service verifies that at startup and refuses to serve otherwise. |
+| Can the application rewrite or delete entries? | No. `ledger_app` gets `INSERT` and `SELECT` on `ledger_entries` — no `UPDATE`, no `DELETE`. It holds `INSERT`/`SELECT`/`UPDATE` on the outbox and chain-tip tables, which carry no decision content; the service only ever advances a tip. The service checks the grants at startup and refuses to serve if they are wider. |
 | Can someone with database or cluster access? | Yes. The superuser that created the tables, anyone who can read the `ledger-db` Secret, a cluster admin, or anyone with the volume or a backup can rewrite history directly. The hash chain makes that **detectable later**, not impossible. |
 | Can someone who holds an exported bundle alter it? | No, without failing verification: every hashed field, link, sequence number and the recorded chain tip is re-derived locally. |
 | Can someone delete entries **before** you export? | The bundle is then internally consistent and verifies `VALID`. This is the boundary of the guarantee, and it is why you anchor the tip outside the cluster. |
@@ -378,10 +433,17 @@ bundle.
   Route behind an identity-aware proxy or mTLS. One token for all producers
   means no per-producer attribution — write that into your risk register or add
   per-producer credentials before relying on `source_id`.
-- **The Route is public by design here.** Edge TLS terminates at the router.
-  Restrict it (`oc annotate route gateway haproxy.router.openshift.io/ip_whitelist=...`)
-  or make it internal (`oc annotate route gateway serving.openshift.io/route-visibility=internal`)
-  if the consumers do not need the internet.
+- **The Route is public by design here.** Edge TLS terminates at the router, so
+  the bearer token is encrypted in transit but the hostname is reachable from
+  anywhere. Narrow it if consumers are internal: restrict source addresses with
+  `oc annotate route gateway haproxy.router.openshift.io/ip_allowlist=10.0.0.0/8`
+  (router-level filtering, not authentication), or drop the Route entirely and
+  reach the `gateway` Service from inside the cluster — the four tools take
+  `LEDGER` as a URL, so `oc port-forward svc/gateway 28099` plus
+  `export LEDGER=http://localhost:28099` is enough. Publishing the router
+  itself as internal-only is a cluster-admin `IngressController` setting
+  (`endpointPublishingStrategy` with internal scope), not a Route annotation, so
+  plan for it before you deploy if that is a requirement.
 - **Database traffic is plaintext inside the cluster** (`sslmode=disable`).
   Acceptable on a single-tenant cluster; enable PostgreSQL TLS if the network is
   shared or the volume is remote.
@@ -399,6 +461,13 @@ bundle.
 - **Timestamps are acceptance times.** `written_ts` is the ledger's clock when
   it accepted the write; producer clocks vary. Do not build a legal timeline on
   them without an external time source.
+- **The tip table is writable by the app role, by design.** `ledger_app` needs
+  `UPDATE` on `ledger_chain_tips` to advance a chain, so the "cannot delete"
+  guarantee rests on the `ledger_entries` grants, not on the tip. Anyone who can
+  connect as `ledger_app` can append entries and move a tip; anyone with the
+  superuser password can do anything at all. The control that does not depend on
+  database grants is the external record of the tip described above — that is
+  where to spend your effort.
 - **No rate limiting.** A valid token can write without bound. Set quotas and
   Route rate limits before exposing this to untrusted producers.
 - **This is a single-replica reference deployment.** One ledger pod, one
@@ -436,20 +505,21 @@ bundle.
 ## References
 
 - [Immutable Ledger for Agentic Systems](https://github.com/jkershawrh/are-immutable-ledger) — the ledger itself, Apache-2.0, including `deploy/harden-roles.sql` and the Praxis producer demo.
-- [OpenShift security context constraints](https://docs.redhat.com/en/documentation/openshift_container_platform/latest/html/authentication_and_authorization/managing-pod-security-policies) — why all three pods run as arbitrary UIDs.
-- [OpenShift Routes and TLS termination](https://docs.redhat.com/en/documentation/openshift_container_platform/latest/html/networking/configuring-routes)
+- [OpenShift security context constraints](https://docs.redhat.com/en/documentation/openshift_container_platform/4.18/html/authentication_and_authorization/managing-pod-security-policies) — why all three pods run as arbitrary UIDs.
+- [OpenShift Routes and TLS termination](https://docs.redhat.com/en/documentation/openshift_container_platform/4.18/html/ingress_and_load_balancing/routes)
 - [NIST SP 800-92, Guide to Computer Security Log Management](https://csrc.nist.gov/pubs/sp/800/92/final) — the log-integrity problem in regulator language.
 - [RFC 3161 timestamping](https://www.rfc-editor.org/rfc/rfc3161) — one way to anchor a chain tip outside your own infrastructure.
 
 ## Technical details
 
 The ledger is a Rust service with a PostgreSQL backend. Entries are grouped into
-independent chains by `entry_type`; each entry's V3 hash commits to every
-identifying field (content, actor, source, correlation id, idempotency key,
-input hash, writer signature bytes, attestation bytes, chain position,
-timestamp, previous hash). Each write also advances a persisted tip anchor in
-the same transaction, which is what lets verification detect a deleted chain
-tail.
+independent chains by `entry_type`; each entry's V3 hash commits to every field
+that identifies it: `hash_version`, `entry_id`, `entry_type`, agent id, the raw
+content bytes, `content_type`, `source_id`, `correlation_id`, `idempotency_key`,
+`input_hash`, `writer_signature`, `signer_key_reference`, `attestation_report`,
+`chain_position`, `written_ts`, and `previous_hash`. Each write also advances a
+persisted tip anchor in the same transaction, which is what lets verification
+detect a deleted chain tail.
 
 The REST gateway is a small FastAPI service in front of the ledger's gRPC API.
 It adds the bearer token, preserves the historical 400-on-bad-query contract,
