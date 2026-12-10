@@ -1,0 +1,88 @@
+WEBVTT
+
+00:00:00.100 --> 00:00:05.750
+[Music builds]
+
+00:00:10.495 --> 00:00:13.230
+An AI agent made a decision. Later, an
+
+00:00:13.280 --> 00:00:15.790
+auditor asks what it did, in what order,
+
+00:00:15.810 --> 00:00:19.230
+and under which policy. I'm Kersh. This quickstart
+
+00:00:19.283 --> 00:00:21.470
+shows how to record that evidence and hand
+
+00:00:21.497 --> 00:00:23.870
+it to someone who can verify it independently.
+
+00:00:27.643 --> 00:00:30.790
+On OpenShift, decisions go through an authenticated gateway
+
+00:00:30.870 --> 00:00:34.390
+into an append-only ledger. Entries carry hashes and
+
+00:00:34.443 --> 00:00:36.790
+links to the preceding record in the chain.
+
+00:00:36.923 --> 00:00:40.310
+An export also records the chain tip. The
+
+00:00:40.380 --> 00:00:43.670
+offline verifier recomputes the hashes and checks the
+
+00:00:43.737 --> 00:00:47.350
+links and tip, so changes to the evidence become visible.
+
+00:00:51.333 --> 00:00:54.400
+From the repo, run the OpenShift deploy script,
+
+00:00:54.448 --> 00:00:57.040
+then seed the sample decisions and export a
+
+00:00:57.109 --> 00:01:00.640
+bundle. The repo also ships an existing Praxis
+
+00:01:00.693 --> 00:01:03.280
+evidence export, so you can run the verifier
+
+00:01:03.340 --> 00:01:06.560
+locally and see the checks without standing up the cluster.
+
+00:01:09.492 --> 00:01:12.230
+Here's the repo's Praxis evidence bundle going through
+
+00:01:12.250 --> 00:01:16.070
+the offline verifier. It reports twenty-seven entries and
+
+00:01:16.110 --> 00:01:19.030
+a valid decision chain. Now I'll verify a
+
+00:01:19.126 --> 00:01:21.270
+copy with an extra space in the recorded
+
+00:01:21.340 --> 00:01:25.030
+content. The verifier points to the changed entry,
+
+00:01:25.100 --> 00:01:27.990
+reports a hash mismatch, and exits with a
+
+00:01:28.040 --> 00:01:31.910
+failure status. The original bundle still verifies.
+
+00:01:39.493 --> 00:01:42.390
+Use the same evidence workflow for approvals, policy
+
+00:01:42.446 --> 00:01:46.150
+decisions, or incident investigation. Start by recording the
+
+00:01:46.207 --> 00:01:48.230
+fields reviewers will need and give them a
+
+00:01:48.287 --> 00:01:50.070
+bundle they can check independently.
+
+00:01:55.100 --> 00:02:03.900
+[Closing music]
