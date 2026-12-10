@@ -4,9 +4,9 @@ Give auditors proof of what your AI agents did. Write decisions to a tamper-evid
 
 ## Watch the quickstart
 
-[![Watch the Red Hat × Intel Agent Audit Trail video](docs/media/agent-audit-trail-poster.png)](docs/media/agent-audit-trail.mp4)
+https://github.com/user-attachments/assets/0f727b7c-a4a4-4c83-910a-8ebd3a1bfb39
 
-[Watch the video (MP4)](docs/media/agent-audit-trail.mp4) · [English captions (WebVTT)](docs/media/agent-audit-trail.vtt)
+[Download the video (MP4)](docs/media/agent-audit-trail.mp4) · [English captions (WebVTT)](docs/media/agent-audit-trail.vtt)
 
 ## Table of Contents
 
