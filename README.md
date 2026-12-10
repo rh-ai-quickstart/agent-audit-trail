@@ -509,7 +509,7 @@ bundle.
 │   ├── gateway.yaml                # REST gateway, Service and Route
 │   └── init/apply.sh               # schema hook run at database init
 ├── schema/                         # vendored ledger schema, applied at init
-├── fixtures/praxis-evidence.json   # a real 27-record export, for offline tests
+├── fixtures/praxis-evidence.json   # a real 27-record Praxis export, for offline tests
 ├── tests/test_offline_verify.py    # stdlib unittest suite, no cluster needed
 ├── _common.py                      # hashing and REST helpers
 ├── ledger_export.py                # write a portable evidence bundle
@@ -552,6 +552,20 @@ lives in a SQL file.
 Schema files 001–008 and the four consumer tools are vendored from
 `are-immutable-ledger` at tag `v0.3.1`; `009_permissions.sql` is the upstream
 `demo/postgres-init/03-permissions.sql` with the development password removed.
+
+`fixtures/praxis-evidence.json` is not synthetic. It is a 27-record export taken
+from a ledger that had received the Praxis demo's own audit decisions:
+`entry_type` `cpex.decision`, product `Praxis Policy Engine OCSF Audit`, the
+`jwt-user` and `jwt-client` plugins in `aid.decision.steps`, and the
+`aid.stream` epoch and sequence fields. Reproducing it means running
+`demo/praxis-audit/` in `are-immutable-ledger` — Keycloak, the Praxis gateway,
+the HR MCP server — against a ledger, then exporting again. Entry ids, hashes
+and timestamps come from that run, so a future export verifies just as well but
+will not match this bundle byte for byte.
+
+That is what this quickstart consumes: the evidence contract, not the producer.
+The pipeline that generated these records is documented in the ledger project;
+you run it if you want to re-derive the fixture, not to use the bundle.
 
 ### Container images
 
