@@ -18,23 +18,23 @@ shows how to record that evidence and hand
 00:00:21.497 --> 00:00:23.870
 it to someone who can verify it independently.
 
-00:00:27.643 --> 00:00:30.790
-On OpenShift, decisions go through an authenticated gateway
+00:00:27.495 --> 00:00:30.550
+On OpenShift, an authenticated gateway writes decisions to
 
-00:00:30.870 --> 00:00:34.390
-into an append-only ledger. Entries carry hashes and
+00:00:30.603 --> 00:00:34.310
+an append-only ledger. The upstream Praxis Policy Engine
 
-00:00:34.443 --> 00:00:36.790
-links to the preceding record in the chain.
+00:00:34.370 --> 00:00:37.750
+preview adapter maps completed decisions to the Open
 
-00:00:36.923 --> 00:00:40.310
-An export also records the chain tip. The
+00:00:37.817 --> 00:00:41.030
+Cybersecurity Schema Framework and submits them for a
 
-00:00:40.380 --> 00:00:43.670
-offline verifier recomputes the hashes and checks the
+00:00:41.076 --> 00:00:45.190
+ledger proof receipt. The offline verifier recomputes hashes
 
-00:00:43.737 --> 00:00:47.350
-links and tip, so changes to the evidence become visible.
+00:00:45.290 --> 00:00:48.070
+and checks the chain links and recorded tip.
 
 00:00:51.333 --> 00:00:54.400
 From the repo, run the OpenShift deploy script,
