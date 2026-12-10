@@ -135,12 +135,22 @@ persistent volume:
 
 ### Required user permissions
 
-A regular user with standard permissions is enough. You need:
+A regular user with standard permissions is enough. You need `edit` (or `admin`)
+on a single project — that is the role that carries everything below:
 
-- permission to create a project (`oc new-project`), or an existing project you
-  can deploy into;
-- permission to create Deployments, Services, Routes, ConfigMaps, Secrets and
-  PersistentVolumeClaims in that project.
+- create and update Deployments, Services, Routes, ConfigMaps, Secrets and
+  PersistentVolumeClaims in that project;
+- read pod logs and deployment status while you validate;
+- delete the same objects again when you clean up.
+
+Self-provisioning is disabled on many managed and enterprise clusters, so
+`oc new-project` fails there even though nothing else about your account is
+limited. Ask an administrator for a project plus `edit` on it, then name it
+explicitly — the script reuses an existing project instead of creating one:
+
+```bash
+PROJECT=my-audit ./openshift/deploy.sh
+```
 
 No cluster-admin, no SCC changes, no `anyuid`. All three pods run under the
 default `restricted-v2` security context constraint with an arbitrary UID.
@@ -171,10 +181,11 @@ Before deploying, make sure you have:
    ./openshift/deploy.sh
    ```
 
-   The script creates the project `agent-audit-trail` (override with
-   `PROJECT=my-audit`), generates the database passwords and the gateway bearer
-   token into Secrets, builds a ConfigMap from `schema/`, applies `openshift/`,
-   and waits for the three Deployments. It prints three exports:
+   The script creates the project `agent-audit-trail`, or reuses it if it
+   already exists (override the name with `PROJECT=my-audit`); it generates the
+   database passwords and the gateway bearer token into Secrets, builds a
+   ConfigMap from `schema/`, applies `openshift/`, and waits for the three
+   Deployments. It prints three exports:
 
    ```text
      gateway ready at https://gateway-agent-audit-trail.apps.example.com
