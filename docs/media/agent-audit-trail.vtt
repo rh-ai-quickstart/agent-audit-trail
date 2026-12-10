@@ -1,0 +1,91 @@
+WEBVTT
+
+00:00:00.100 --> 00:00:05.750
+[Music builds]
+
+00:00:10.495 --> 00:00:13.230
+An AI agent made a decision. Later, an
+
+00:00:13.280 --> 00:00:15.790
+auditor asks what it did, in what order,
+
+00:00:15.810 --> 00:00:19.230
+and under which policy. I'm Kersh. This quickstart
+
+00:00:19.283 --> 00:00:21.470
+shows how to record that evidence and hand
+
+00:00:21.497 --> 00:00:23.870
+it to someone who can verify it independently.
+
+00:00:27.495 --> 00:00:30.550
+On OpenShift, an authenticated gateway writes decisions to
+
+00:00:30.603 --> 00:00:34.310
+an append-only ledger. The upstream Praxis Policy Engine
+
+00:00:34.370 --> 00:00:37.750
+preview adapter maps completed decisions to the Open
+
+00:00:37.817 --> 00:00:41.030
+Cybersecurity Schema Framework and submits them for a
+
+00:00:41.076 --> 00:00:45.190
+ledger proof receipt. The offline verifier recomputes hashes
+
+00:00:45.290 --> 00:00:48.070
+and checks the chain links and recorded tip.
+
+00:00:51.333 --> 00:00:54.400
+From the repo, run the OpenShift deploy script,
+
+00:00:54.448 --> 00:00:57.040
+then seed the sample decisions and export a
+
+00:00:57.109 --> 00:01:00.640
+bundle. The repo also ships an existing Praxis
+
+00:01:00.693 --> 00:01:03.280
+evidence export, so you can run the verifier
+
+00:01:03.340 --> 00:01:06.560
+locally and see the checks without standing up the cluster.
+
+00:01:09.492 --> 00:01:12.230
+Here's the repo's Praxis evidence bundle going through
+
+00:01:12.250 --> 00:01:16.070
+the offline verifier. It reports twenty-seven entries and
+
+00:01:16.110 --> 00:01:19.030
+a valid decision chain. Now I'll verify a
+
+00:01:19.126 --> 00:01:21.270
+copy with an extra space in the recorded
+
+00:01:21.340 --> 00:01:25.030
+content. The verifier points to the changed entry,
+
+00:01:25.100 --> 00:01:27.990
+reports a hash mismatch, and exits with a
+
+00:01:28.040 --> 00:01:31.910
+failure status. The original bundle still verifies.
+
+00:01:39.493 --> 00:01:42.390
+Use the same evidence workflow for approvals, policy
+
+00:01:42.446 --> 00:01:46.150
+decisions, or incident investigation. Start by recording the
+
+00:01:46.207 --> 00:01:48.230
+fields reviewers will need and give them a
+
+00:01:48.287 --> 00:01:50.070
+bundle they can check independently.
+
+00:01:55.901 --> 00:01:56.610
+Thanks, I’m Kersh.
+
+00:01:56.710 --> 00:02:03.900
+[Closing music]

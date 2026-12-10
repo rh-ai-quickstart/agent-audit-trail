@@ -2,6 +2,12 @@
 
 Give auditors proof of what your AI agents did. Write decisions to a tamper-evident, append-only ledger, then verify the exported evidence offline.
 
+## Watch the quickstart
+
+[![Watch the Red Hat × Intel Agent Audit Trail video](docs/media/agent-audit-trail-poster.png)](docs/media/agent-audit-trail.mp4)
+
+[Watch the video (MP4)](docs/media/agent-audit-trail.mp4) · [English captions (WebVTT)](docs/media/agent-audit-trail.vtt)
+
 ## Table of Contents
 
 - [Overview](#overview)
@@ -88,8 +94,8 @@ specific reason. Try that with a text log.
 
 ### See it in action
 
-There is no hosted demo or video for this quickstart. The fastest way to see the
-end-to-end behaviour without a cluster is the laptop companion repository, which
+The [quickstart video](#watch-the-quickstart) shows the offline verifier. To run
+the full workflow locally, use the laptop companion repository, which
 runs the same ledger and the same four tools against a local compose stack and
 shows captured output for every step:
 
