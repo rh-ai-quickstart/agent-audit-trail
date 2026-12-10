@@ -54,6 +54,9 @@ What you get:
 - A sample of six synthetic decisions that exercise the interesting case — one
   incident id shared by two producers across four steps.
 
+This is a quickstart: a worked example you can deploy, inspect and adapt. It is
+not a Red Hat product and carries no Red Hat support commitment.
+
 ## Detailed description
 
 Autonomous systems create a new class of audit problem. A traditional
@@ -91,7 +94,9 @@ runs the same ledger and the same four tools against a local compose stack and
 shows captured output for every step:
 
 - [Prove what your agents did — five-minute laptop run](https://github.com/jkershawrh/are-ledger-quickstart)
-- [The producer side: a Praxis gateway demo that writes real agent decisions into the ledger](https://github.com/jkershawrh/are-immutable-ledger/tree/main/demo/praxis-audit)
+- [The producer side: an upstream Praxis gateway demo that writes real agent decisions into the ledger](https://github.com/jkershawrh/are-immutable-ledger/tree/main/demo/praxis-audit)
+  — Praxis is an upstream project here, not a Red Hat product; this quickstart
+  consumes its evidence contract but does not ship it.
 
 ### Architecture diagrams
 
