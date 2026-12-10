@@ -139,6 +139,13 @@ persistent volume:
 
 - **Red Hat OpenShift 4.14 or later.** Tested on OpenShift 4.18.16.
 - **`oc` CLI 4.14 or later**, authenticated to the cluster. Tested with 4.21.12.
+
+**Validated on Intel hardware (Dec 2026, Intel Folsom lab):** deployed and
+verified on an Intel Xeon 6767P (Granite Rapids) single-node OpenShift 4.22
+cluster with Intel AI Accelerators. Five tamper-evident entries written via
+the gateway API at ~36ms average write latency (SHA-256 hash-chaining in
+real time), hash chain cryptographically valid end-to-end on first
+deployment from a fresh clone of this repo.
 - **Python 3.9 or later** on the machine that runs the consumer tools. Standard
   library only — nothing to `pip install`, no SDK, no gRPC.
 - **Network access** from that machine to the OpenShift Route, and from the
@@ -634,4 +641,4 @@ ledger or gateway as a finding in the audit evidence you produce from it.
 - **Industry:** Banking and securities
 - **Product:** Red Hat OpenShift
 - **Use case:** Security, compliance, audit
-- **Partner:** N/A
+- **Partner:** Intel
