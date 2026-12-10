@@ -486,6 +486,7 @@ bundle.
 │   └── architecture-overview.svg   # diagram used above
 ├── openshift/
 │   ├── deploy.sh                   # create project, secrets, ConfigMap, apply
+│   ├── mirror-images.sh            # copy both images into your own registry
 │   ├── kustomization.yaml
 │   ├── postgres.yaml               # PVC, Deployment, Service
 │   ├── ledger.yaml                 # ledger service
@@ -570,6 +571,21 @@ LEDGER_IMAGE=quay.io/you/are-immutable-ledger:dev \
 GATEWAY_IMAGE=quay.io/you/are-ledger-gateway:dev \
 ./openshift/deploy.sh
 ```
+
+If the cluster cannot reach `ghcr.io`, or your policy says the images must live
+in a registry you control, mirror them instead of rebuilding. The script copies
+the manifest lists, so both architectures survive the move:
+
+```bash
+podman login quay.io          # or your registry
+./openshift/mirror-images.sh quay.io/your-org
+```
+
+It prints the `LEDGER_IMAGE` and `GATEWAY_IMAGE` exports to use, and checks the
+destination index afterwards so a single-architecture copy cannot pass silently.
+Create the two destination repositories first — most registries refuse to create
+them on push. Run it with `--dry-run` to see the destination references before
+anything is uploaded.
 
 Scan whatever you deploy. The ledger is built from a Cargo-locked dependency
 set and the gateway from a pinned Python base image, and neither is scanned on
