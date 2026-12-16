@@ -1,0 +1,38 @@
+# Claim Provenance Registry — every factual assertion in this quickstart
+# Run `make audit-claims` to see unverified claims
+#
+# Rules:
+#   - Every performance number in the README MUST have an entry here
+#   - Claims with verified: false display with "projected" or "paper reference" label
+#   - Speedup claims require the measurement on live hardware
+
+claims:
+  - id: hash-chain-integrity
+    value: "Tamper-evident append-only hash chain (SHA-256, ARE_LEDGER_ENTRY_HASH_V3)"
+    file: schema/006_proof_envelope_v3.sql
+    line: 1
+    source: "Offline contract tests (tests/test_offline_verify.py) verify the chain walk against a real fixture export"
+    source_url: ""
+    verified: true
+    verified_date: "2026-12-10"
+    notes: "7 offline tests pass; hash recomputation verified against praxis-evidence.json fixture"
+
+  - id: intel-xeon-write-latency
+    value: "~36ms average write latency per entry on Intel Xeon 6767P (Granite Rapids)"
+    file: README.md
+    line: 1
+    source: "Live deployment on rhgaudi3s2 (Intel Folsom lab, Dec 2026): 5 entries via gateway API, timestamps from written_ts"
+    source_url: ""
+    verified: true
+    verified_date: "2026-12-10"
+    notes: "Measured with NFS-backed PostgreSQL; LVM-backed storage would be faster. Single-user sequential writes, not a concurrency test."
+
+  - id: fresh-clone-deployment
+    value: "Deploys from a fresh clone of the repo on OpenShift with openshift/deploy.sh"
+    file: openshift/deploy.sh
+    line: 1
+    source: "Independent install: fresh clone from github.com/rh-ai-quickstart/agent-audit-trail, deployed on rhgaudi3s2 (Intel Xeon 6767P)"
+    source_url: ""
+    verified: true
+    verified_date: "2026-12-10"
+    notes: "PostgreSQL PVC required a storage class override (nfs-storage instead of lvms-vg1). All 3 pods Running."

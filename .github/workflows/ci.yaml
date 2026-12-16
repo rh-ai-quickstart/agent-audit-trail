@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Offline contract tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run offline tests
+        run: |
+          python -m unittest discover -s tests -v
+      - name: Lint
+        run: |
+          pip install -q ruff
+          ruff check . --select F401,F841 --line-length 100
+
+  schema:
+    name: Schema migration ordering
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify migrations are sequential and non-empty
+        run: |
+          last=""
+          for f in schema/*.sql; do
+            [ -s "$f" ] || { echo "FAIL: $f is empty"; exit 1; }
+            n=$(basename "$f" | cut -d_ -f1)
+            [ -n "$last" ] && [ "$n" -le "$last" ] && {
+              echo "FAIL: $f out of order (expected > $last)"
+              exit 1
+            }
+            last="$n"
+          done
+          echo "Schema migrations: sequential and non-empty."
+
+  openshift-manifests:
+    name: OpenShift manifests parse
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Kustomize build (dry-run)
+        run: |
+          kubectl kustomize openshift/ > /dev/null 2>&1 || \
+            kustomize build openshift/ > /dev/null 2>&1 || \
+            { echo "FAIL: openshift/ kustomization did not build"; exit 1; }
+          echo "OpenShift manifests: parse OK."
