@@ -6,7 +6,7 @@ Give auditors proof of what your AI agents did. Write decisions to a tamper-evid
 
 ## Watch the quickstart
 
-https://github.com/user-attachments/assets/0f727b7c-a4a4-4c83-910a-8ebd3a1bfb39
+[![Watch the agent audit trail walkthrough](docs/media/agent-audit-trail-poster.png)](docs/media/agent-audit-trail.mp4)
 
 [Download the video (MP4)](docs/media/agent-audit-trail.mp4) · [English captions (WebVTT)](docs/media/agent-audit-trail.vtt)
 
@@ -657,7 +657,10 @@ ledger or gateway as a finding in the audit evidence you produce from it.
 
 ## Tags
 
+- **Title:** Deploy tamper-evident audit trails for AI agent decisions
+- **Description:** Give auditors proof of what your AI agents did. Write decisions to a tamper-evident, append-only ledger, then verify the exported evidence offline.
 - **Industry:** Banking and securities
 - **Product:** Red Hat OpenShift
 - **Use case:** Security, compliance, audit
 - **Partner:** Intel
+- **Contributor org:** Red Hat

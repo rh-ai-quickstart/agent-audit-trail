@@ -26,6 +26,19 @@ jobs:
           pip install -q ruff
           ruff check . --select F401,F841 --line-length 100
 
+  publication:
+    name: Publication
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pytest
+        run: pip install -q pytest
+      - name: README, tags and media gate
+        run: make test-publication
+
   schema:
     name: Schema migration ordering
     runs-on: ubuntu-latest

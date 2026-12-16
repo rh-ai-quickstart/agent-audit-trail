@@ -15,6 +15,13 @@ the Python standard library):
 make test
 ```
 
+Run the publication gate (needs `pytest`; the suite is what CI's
+`publication` job runs):
+
+```bash
+make test-publication
+```
+
 If you change the hash algorithm, entry format, or schema:
 
 ```bash
@@ -67,5 +74,5 @@ reader can tell the difference. A deviation nobody wrote down is a bug.
 | One offline test suite, not `tests/unit` / `tests/integration` / `tests/contracts` | Every tool here is a standard-library client. The unit under test is the hash port and the chain walk, and the honest fixture for both is a real exported bundle (`fixtures/praxis-evidence.json`), not a mock. Splitting the suite would add directories without adding assertions. | Decided |
 | No `validation_matrix.yaml` or `benchmark_rubric.yaml` | There is no model to benchmark and no performance claim to defend. Speed and latency claims live in `tests/claim_registry.yaml` with the measurement that produced them, and `make audit-claims` fails on any unverified entry. | Decided |
 | Integration against a live cluster is not a CI job | CI has no cluster. The `openshift-manifests` job runs `kustomize build` on the manifests so a broken manifest fails the build; the end-to-end path is the [Validating the deployment](README.md#validating-the-deployment) section, run by a person. | Decided |
-| No `tests/publication/` README-shape gate | Nothing currently fails the build when the README stops carrying a required section, a Tags block or a resolving image link. | **Outstanding** |
+| `tests/publication/` needs `pytest`, the offline suite does not | The publication gate is a README-and-media check, not a contract test, so it uses the same `pytest` suite as the other quickstarts instead of being rewritten as `unittest`. `make test` still runs without third-party packages; `make test-publication` is the target that needs `pytest`. | Decided |
 | `docs/images/` has a diagram and no UI screenshot | The UI in this quickstart is the command line plus the verifier output. | **Outstanding** |

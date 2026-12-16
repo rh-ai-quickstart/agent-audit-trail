@@ -6,7 +6,7 @@
 PYTHON ?= python3
 PYTEST ?= $(PYTHON) -m pytest
 
-.PHONY: help test lint lint-shell clean deploy delete seed verify audit-claims
+.PHONY: help test test-publication lint lint-shell clean deploy delete seed verify audit-claims
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -14,6 +14,9 @@ help: ## Show this help
 
 test: ## Run the offline contract tests
 	$(PYTHON) -m unittest discover -s tests -v
+
+test-publication: ## Validate the README, tags and media assets (needs pytest)
+	$(PYTEST) tests/publication/ -v --tb=short
 
 lint: ## Lint Python (ruff) with the same selection CI enforces
 	$(PYTHON) -m ruff check . --select F401,F841 --line-length 100
