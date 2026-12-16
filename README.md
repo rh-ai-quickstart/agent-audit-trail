@@ -1,3 +1,5 @@
+[![CI](https://github.com/rh-ai-quickstart/agent-audit-trail/actions/workflows/ci.yaml/badge.svg)](https://github.com/rh-ai-quickstart/agent-audit-trail/actions/workflows/ci.yaml)
+
 # Deploy tamper-evident audit trails for AI agent decisions
 
 Give auditors proof of what your AI agents did. Write decisions to a tamper-evident, append-only ledger, then verify the exported evidence offline.
@@ -183,6 +185,23 @@ Before deploying, make sure you have:
 - `oc` and `python3` on your PATH;
 - outbound access to `ghcr.io` (ledger and gateway images) and `quay.io`
   (PostgreSQL image) from the cluster.
+
+### One command
+
+With the prerequisites above met, the deploy is one command:
+
+```bash
+./demo.sh
+```
+
+It runs `openshift/deploy.sh` with the same project name and the same pinned
+images, then prints the seed, export and verify steps. The sections below are
+that same work written out step by step, for when you want to run each one
+yourself.
+
+`./demo.sh --local` does not deploy anything: the laptop path is the companion
+repository, [are-ledger-quickstart](https://github.com/jkershawrh/are-ledger-quickstart),
+and `--local` prints where to go rather than pretending to run it here.
 
 ### Installation
 

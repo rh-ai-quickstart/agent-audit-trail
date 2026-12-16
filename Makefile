@@ -6,7 +6,7 @@
 PYTHON ?= python3
 PYTEST ?= $(PYTHON) -m pytest
 
-.PHONY: help test lint clean deploy delete seed verify
+.PHONY: help test lint lint-shell clean deploy delete seed verify audit-claims
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -15,9 +15,11 @@ help: ## Show this help
 test: ## Run the offline contract tests
 	$(PYTHON) -m unittest discover -s tests -v
 
-lint: ## Lint Python (ruff) and shell (shellcheck)
-	$(PYTHON) -m ruff check . --select F401,F841,E501 --line-length 100 || true
-	shellcheck openshift/*.sh 2>/dev/null || true
+lint: ## Lint Python (ruff) with the same selection CI enforces
+	$(PYTHON) -m ruff check . --select F401,F841 --line-length 100
+
+lint-shell: ## Lint shell scripts (not run by CI; needs shellcheck installed)
+	shellcheck openshift/*.sh demo.sh
 
 deploy: ## Deploy on OpenShift (see openshift/deploy.sh for options)
 	./openshift/deploy.sh

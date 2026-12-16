@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One-command launcher for agent-audit-trail.
 #
-#   ./demo.sh           # deploy on OpenShift, seed demo data, verify
-#   ./demo.sh --local   # run locally (PostgreSQL only, no OpenShift)
+#   ./demo.sh           # deploy on OpenShift, then print the seed/export/verify steps
+#   ./demo.sh --local   # print where the laptop path lives (does not deploy)
 #
 # Prerequisites: OpenShift CLI (oc) authenticated, or PostgreSQL
 # for the local path. No model endpoint required.
@@ -15,20 +15,14 @@ cleanup() { echo ""; echo "Done."; }
 trap cleanup EXIT
 
 if [ "$MODE" = "--local" ]; then
-  echo "agent-audit-trail — local mode"
-  echo "  Requires PostgreSQL running at localhost:5432"
+  echo "agent-audit-trail — laptop path"
   echo ""
-  echo "  1. Apply schema:"
-  echo "     psql -f schema/001_init.sql"
-  echo "     psql -f schema/002_correlation_id_text.sql"
-  echo "     (continue through schema/009_permissions.sql)"
+  echo "  This repository is the OpenShift quickstart. The laptop run, with the"
+  echo "  same ledger and the same four tools, is the companion repository:"
   echo ""
-  echo "  2. Start the ledger:"
-  echo "     (see openshift/ledger.yaml for the container image and env)"
+  echo "    https://github.com/jkershawrh/are-ledger-quickstart"
   echo ""
-  echo "  3. Seed and verify:"
-  echo "     python3 seed_demo.py"
-  echo "     python3 ledger_verify.py --bundle fixtures/praxis-evidence.json"
+  echo "  Nothing has been deployed. Re-run without --local to deploy here."
 else
   echo "agent-audit-trail — OpenShift deploy"
   echo ""
